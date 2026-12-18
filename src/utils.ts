@@ -21,18 +21,21 @@ export function createSession(
   settings: Settings,
   bron: 'handmatig' | 'csv' = 'handmatig',
   datum?: string,
+  dagtarief?: number | null,
 ): Session {
   const kWh = berekenKWh(percentage, settings);
-  const bedrag = berekenBedrag(kWh, settings.tarief);
+  const tarief = dagtarief ?? settings.tarief;
+  const bedrag = berekenBedrag(kWh, tarief);
   return {
     id: crypto.randomUUID(),
     datum: datum ?? todayISO(),
     type: percentage >= 1 ? 'volledig' : 'gedeeltelijk',
     percentage,
     kWh,
-    tarief: settings.tarief,
+    tarief,
     bedrag,
     bron,
+    tariefBron: dagtarief != null ? 'frank' : 'vast',
   };
 }
 

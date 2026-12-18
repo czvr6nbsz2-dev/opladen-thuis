@@ -34,6 +34,11 @@ function App() {
     setSessions(merged);
   }, []);
 
+  const handleReplaceSessions = useCallback((next: Session[]) => {
+    saveSessions(next);
+    setSessions(next);
+  }, []);
+
   const handleClearData = useCallback(() => {
     saveSessions([]);
     setSessions([]);
@@ -63,6 +68,7 @@ function App() {
             onImportCsv={handleImportCsv}
             sessionCount={sessions.length}
             onClearData={() => setConfirmClear(true)}
+            onReplaceSessions={handleReplaceSessions}
           />
         )}
       </main>

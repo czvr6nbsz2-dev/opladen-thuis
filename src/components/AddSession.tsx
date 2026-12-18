@@ -2,6 +2,10 @@ import { useState } from 'react';
 import type { Session, Settings } from '../types';
 import { todayISO, createSession, sessionsOnDate } from '../utils';
 import ConfirmDialog from './ConfirmDialog';
+import { fetchDagtarief } from '../prices';
+
+// undefined = nog bezig, null = niet beschikbaar (vast tarief)
+type Dagtarief = number | null | undefined;
 
 type Step = 'idle' | 'choose' | 'partial' | 'duplicate-check';
 
@@ -15,16 +19,30 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
   const [step, setStep] = useState<Step>('idle');
   const [percentage, setPercentage] = useState('');
   const [pendingSession, setPendingSession] = useState<Session | null>(null);
+  const [dagtarief, setDagtarief] = useState<Dagtarief>(null);
+
+  const laden = dagtarief === undefined;
+  const tarief = dagtarief ?? settings.tarief;
+
+  function start() {
+    setStep('choose');
+    if (!settings.dagtariefFrank) {
+      setDagtarief(null);
+      return;
+    }
+    setDagtarief(undefined);
+    fetchDagtarief(todayISO()).then(setDagtarief);
+  }
 
   function handleFullSession() {
-    const session = createSession(1, settings);
+    const session = createSession(1, settings, 'handmatig', undefined, dagtarief);
     checkDuplicateAndSave(session);
   }
 
   function handlePartialSubmit() {
     const pct = parseFloat(percentage.replace(',', '.'));
     if (isNaN(pct) || pct <= 0 || pct > 100) return;
-    const session = createSession(pct / 100, settings);
+    const session = createSession(pct / 100, settings, 'handmatig', undefined, dagtarief);
     checkDuplicateAndSave(session);
   }
 
@@ -54,7 +72,7 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
   if (step === 'idle') {
     return (
       <button
-        onClick={() => setStep('choose')}
+        onClick={start}
         className="w-full py-4 px-6 bg-cyan-500 text-white text-lg font-semibold rounded-2xl shadow-lg active:bg-cyan-600 active:scale-[0.98] transition-transform"
       >
         + Oplaadsessie toevoegen
@@ -68,9 +86,11 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
         <h3 className="text-base font-semibold text-gray-900">
           Was dit een volledige (100%) oplaadsessie?
         </h3>
+        <TariefRegel laden={laden} dagtarief={dagtarief} tarief={tarief} />
         <button
           onClick={handleFullSession}
-          className="w-full py-3.5 px-4 bg-cyan-500 text-white font-medium rounded-xl active:bg-cyan-600"
+          disabled={laden}
+          className="w-full py-3.5 px-4 bg-cyan-500 text-white font-medium rounded-xl active:bg-cyan-600 disabled:opacity-40"
         >
           Ja, 100%
         </button>
@@ -97,7 +117,7 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
       ? Math.round(pctNum / 100 * settings.standaardKWhVolledig * 100) / 100
       : 0;
     const previewBedrag = isValid
-      ? Math.round(previewKWh * settings.tarief * 100) / 100
+      ? Math.round(previewKWh * tarief * 100) / 100
       : 0;
 
     return (
@@ -105,6 +125,7 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
         <h3 className="text-base font-semibold text-gray-900">
           Hoeveel procent opgeladen?
         </h3>
+        <TariefRegel laden={laden} dagtarief={dagtarief} tarief={tarief} />
         <div className="relative">
           <input
             type="number"
@@ -113,7 +134,7 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
             placeholder="bijv. 33"
             value={percentage}
             onChange={e => setPercentage(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && isValid && handlePartialSubmit()}
+            onKeyDown={e => e.key === 'Enter' && isValid && !laden && handlePartialSubmit()}
             className="w-full py-3 px-4 pr-10 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400"
           />
           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-lg">%</span>
@@ -132,7 +153,7 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
           </button>
           <button
             onClick={handlePartialSubmit}
-            disabled={!isValid}
+            disabled={!isValid || laden}
             className="flex-1 py-3 px-4 rounded-xl bg-cyan-500 text-white font-medium active:bg-cyan-600 disabled:opacity-40 disabled:active:bg-cyan-500"
           >
             Opslaan
@@ -156,4 +177,17 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
   }
 
   return null;
+}
+
+function TariefRegel({ laden, dagtarief, tarief }: { laden: boolean; dagtarief: Dagtarief; tarief: number }) {
+  const bedrag = tarief.toFixed(3).replace('.', ',').replace(/0$/, '');
+  return (
+    <p className="text-xs text-gray-500">
+      {laden
+        ? 'Dagtarief ophalen bij Frank Energie…'
+        : dagtarief != null
+          ? `Dagtarief Frank Energie: € ${bedrag} per kWh`
+          : `Vast tarief: € ${bedrag} per kWh`}
+    </p>
+  );
 }
