@@ -167,3 +167,30 @@ export function getCurrentQuarterKey(): string {
   const q = Math.floor(now.getMonth() / 3) + 1;
   return `${now.getFullYear()}-Q${q}`;
 }
+
+// Exporteer sessies als JSON-bestand. Op iOS (PWA) gaat dit via het deelmenu,
+// omdat downloadlinks daar in standalone-modus niet betrouwbaar werken.
+export async function exportSessionsJson(sessions: Session[]): Promise<void> {
+  const json = JSON.stringify(sessions, null, 2);
+  const filename = `oplaadsessies-${todayISO()}.json`;
+  const file = new File([json], filename, { type: 'application/json' });
+
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename });
+      return;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      // Delen mislukt: val terug op een gewone download.
+    }
+  }
+
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

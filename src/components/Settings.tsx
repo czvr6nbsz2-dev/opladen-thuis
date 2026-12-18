@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Settings as SettingsType, Session } from '../types';
 import CsvImport from './CsvImport';
+import { getSessions } from '../store';
+import { exportSessionsJson } from '../utils';
 
 interface SettingsProps {
   settings: SettingsType;
@@ -88,6 +90,14 @@ export default function Settings({
         <p className="text-sm text-gray-500">
           {sessionCount} oplaadsessie{sessionCount !== 1 ? 's' : ''} opgeslagen
         </p>
+        {sessionCount > 0 && (
+          <button
+            onClick={() => exportSessionsJson(getSessions())}
+            className="w-full py-3 px-4 border border-cyan-400 text-cyan-600 font-medium rounded-xl active:bg-cyan-50"
+          >
+            Exporteer als JSON
+          </button>
+        )}
         {sessionCount > 0 && (
           <button
             onClick={onClearData}
