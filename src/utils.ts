@@ -1,7 +1,18 @@
 import type { Session, Settings } from './types';
 
+// Datum in Nederlandse tijd (YYYY-MM-DD). toISOString() gaf tussen 00:00 en 01:00/02:00 de vorige dag.
+export function localISO(d: Date): string {
+  return d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+}
+
 export function todayISO(): string {
-  return new Date().toISOString().split('T')[0];
+  return localISO(new Date());
+}
+
+export function addDaysISO(datum: string, n: number): string {
+  const d = new Date(`${datum}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().split('T')[0];
 }
 
 export function round2(n: number): number {
