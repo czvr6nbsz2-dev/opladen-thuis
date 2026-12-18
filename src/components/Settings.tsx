@@ -3,6 +3,8 @@ import type { Settings as SettingsType, Session } from '../types';
 import CsvImport from './CsvImport';
 import { getSessions } from '../store';
 import { exportSessionsJson } from '../utils';
+import { herberekenMetDagtarieven, saveBackup, getBackup, clearBackup } from '../prices';
+import ConfirmDialog from './ConfirmDialog';
 
 interface SettingsProps {
   settings: SettingsType;
@@ -10,6 +12,7 @@ interface SettingsProps {
   onImportCsv: (sessions: Session[]) => void;
   sessionCount: number;
   onClearData: () => void;
+  onReplaceSessions: (sessions: Session[]) => void;
 }
 
 export default function Settings({
@@ -18,10 +21,53 @@ export default function Settings({
   onImportCsv,
   sessionCount,
   onClearData,
+  onReplaceSessions,
 }: SettingsProps) {
   const [tarief, setTarief] = useState(settings.tarief.toString().replace('.', ','));
   const [kWh, setKWh] = useState(settings.standaardKWhVolledig.toString().replace('.', ','));
   const [saved, setSaved] = useState(false);
+  const [confirmHerbereken, setConfirmHerbereken] = useState(false);
+  const [voortgang, setVoortgang] = useState<string | null>(null);
+  const [melding, setMelding] = useState<string | null>(null);
+  const [backup, setBackup] = useState(getBackup);
+
+  async function handleHerbereken() {
+    setConfirmHerbereken(false);
+    setMelding(null);
+    const huidig = getSessions();
+    setVoortgang('Dagtarieven ophalen…');
+    const res = await herberekenMetDagtarieven(huidig, (klaar, totaal) =>
+      setVoortgang(`Dagtarieven ophalen… ${klaar} van ${totaal} dagen`),
+    );
+    setVoortgang(null);
+    if (res.herrekend === 0) {
+      setMelding('Geen dagtarieven gevonden. Er is niets veranderd.');
+      return;
+    }
+    saveBackup(huidig);
+    setBackup(getBackup());
+    onReplaceSessions(res.sessions);
+    const oud = huidig.reduce((t, s) => t + s.bedrag, 0);
+    const nieuw = res.sessions.reduce((t, s) => t + s.bedrag, 0);
+    const fmt = (n: number) => n.toFixed(2).replace('.', ',');
+    let tekst = `${res.herrekend} sessies herrekend. Totaal van € ${fmt(oud)} naar € ${fmt(nieuw)}.`;
+    if (res.nietGevonden.length > 0) {
+      tekst += ` Geen dagtarief voor ${res.nietGevonden.length} dag(en); die houden hun oude tarief.`;
+    }
+    setMelding(tekst);
+  }
+
+  function handleHerstel() {
+    if (!backup) return;
+    onReplaceSessions(backup.sessions);
+    clearBackup();
+    setBackup(null);
+    setMelding('Vorige tarieven en bedragen teruggezet.');
+  }
+
+  function toggleDagtarief() {
+    onSave({ ...settings, dagtariefFrank: !settings.dagtariefFrank });
+  }
 
   function handleSave() {
     const t = parseFloat(tarief.replace(',', '.'));
@@ -76,6 +122,51 @@ export default function Settings({
           {saved ? 'Opgeslagen!' : 'Opslaan'}
         </button>
       </div>
+
+      <div className="bg-white rounded-xl p-5 shadow-sm space-y-4">
+        <h3 className="text-sm font-medium text-gray-700">Dagtarief Frank Energie</h3>
+        <label className="flex items-center justify-between gap-4">
+          <span className="text-sm text-gray-600">
+            Nieuwe sessies krijgen het gemiddelde all-in-tarief van die dag (incl. btw en energiebelasting).
+            Lukt ophalen niet, dan geldt het vaste tarief hierboven.
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.dagtariefFrank}
+            onChange={toggleDagtarief}
+            className="h-6 w-6 shrink-0 accent-cyan-500"
+          />
+        </label>
+        {sessionCount > 0 && (
+          <button
+            onClick={() => setConfirmHerbereken(true)}
+            disabled={voortgang !== null}
+            className="w-full py-3 px-4 border border-cyan-400 text-cyan-600 font-medium rounded-xl active:bg-cyan-50 disabled:opacity-40"
+          >
+            {voortgang ?? 'Alle sessies herrekenen met dagtarief'}
+          </button>
+        )}
+        {melding && <p className="text-sm text-gray-600">{melding}</p>}
+        {backup && voortgang === null && (
+          <button
+            onClick={handleHerstel}
+            className="w-full py-2 text-sm text-gray-500 underline"
+          >
+            Vorige bedragen terugzetten (van {new Date(backup.gemaakt).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })})
+          </button>
+        )}
+      </div>
+
+      {confirmHerbereken && (
+        <ConfirmDialog
+          title="Sessies herrekenen"
+          message="Alle sessies krijgen het dagtarief van Frank Energie van hun eigen datum. kWh blijft gelijk, bedragen veranderen. De huidige bedragen worden eerst bewaard, zodat je ze kunt terugzetten."
+          confirmLabel="Herrekenen"
+          cancelLabel="Annuleren"
+          onConfirm={handleHerbereken}
+          onCancel={() => setConfirmHerbereken(false)}
+        />
+      )}
 
       <div className="bg-white rounded-xl p-5 shadow-sm space-y-4">
         <h3 className="text-sm font-medium text-gray-700">Data importeren</h3>

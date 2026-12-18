@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS: Settings = {
   tarief: 0.28,
   standaardKWhVolledig: 18,
   valuta: 'EUR',
+  dagtariefFrank: true,
 };
 
 export function getSessions(): Session[] {
