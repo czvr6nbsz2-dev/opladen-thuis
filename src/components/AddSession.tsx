@@ -180,7 +180,7 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
 }
 
 function TariefRegel({ laden, dagtarief, tarief }: { laden: boolean; dagtarief: Dagtarief; tarief: number }) {
-  const bedrag = tarief.toFixed(3).replace('.', ',').replace(/0$/, '');
+  const bedrag = tarief.toFixed(3).replace('.', ',').replace(/(\d{2})0$/, '$1');
   return (
     <p className="text-xs text-gray-500">
       {laden
