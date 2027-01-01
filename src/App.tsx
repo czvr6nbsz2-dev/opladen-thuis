@@ -7,6 +7,7 @@ import QuarterOverview from './components/QuarterOverview';
 import Settings from './components/Settings';
 import ConfirmDialog from './components/ConfirmDialog';
 import TariefOverzicht from './components/TariefOverzicht';
+import { todayISO, VAST_TARIEF_VANAF } from './utils';
 
 function App() {
   const [tab, setTab] = useState<TabId>('home');
@@ -57,7 +58,7 @@ function App() {
       <main className="flex-1 overflow-y-auto px-4 py-5 pb-24 space-y-5">
         {tab === 'home' && (
           <>
-            {settings.dagtariefFrank && <TariefOverzicht />}
+            {settings.dagtariefFrank && todayISO() < VAST_TARIEF_VANAF && <TariefOverzicht />}
             <AddSession sessions={sessions} settings={settings} onAdd={handleAdd} />
             <SessionList sessions={sessions} onDelete={handleDelete} />
           </>

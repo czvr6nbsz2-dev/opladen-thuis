@@ -1,5 +1,10 @@
 import type { Session, Settings } from './types';
 
+// Vanaf deze datum is het declaratiebedrag contractueel vast, los van het Frank-dagtarief
+// of het ingestelde vaste tarief (dat voor oudere sessies blijft gelden).
+export const VAST_TARIEF_VANAF = '2027-01-01';
+export const VAST_TARIEF_2027 = 0.331;
+
 // Datum in Nederlandse tijd (YYYY-MM-DD). toISOString() gaf tussen 00:00 en 01:00/02:00 de vorige dag.
 export function localISO(d: Date): string {
   return d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
@@ -35,18 +40,20 @@ export function createSession(
   dagtarief?: number | null,
 ): Session {
   const kWh = berekenKWh(percentage, settings);
-  const tarief = dagtarief ?? settings.tarief;
+  const sessieDatum = datum ?? todayISO();
+  const vast2027 = sessieDatum >= VAST_TARIEF_VANAF;
+  const tarief = vast2027 ? VAST_TARIEF_2027 : (dagtarief ?? settings.tarief);
   const bedrag = berekenBedrag(kWh, tarief);
   return {
     id: crypto.randomUUID(),
-    datum: datum ?? todayISO(),
+    datum: sessieDatum,
     type: percentage >= 1 ? 'volledig' : 'gedeeltelijk',
     percentage,
     kWh,
     tarief,
     bedrag,
     bron,
-    tariefBron: dagtarief != null ? 'frank' : 'vast',
+    tariefBron: vast2027 ? 'vast' : (dagtarief != null ? 'frank' : 'vast'),
   };
 }
 

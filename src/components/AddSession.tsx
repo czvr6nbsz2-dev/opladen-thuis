@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Session, Settings } from '../types';
-import { todayISO, createSession, sessionsOnDate } from '../utils';
+import { todayISO, createSession, sessionsOnDate, VAST_TARIEF_VANAF, VAST_TARIEF_2027 } from '../utils';
 import ConfirmDialog from './ConfirmDialog';
 import { fetchDagtarief } from '../prices';
 
@@ -21,12 +21,13 @@ export default function AddSession({ sessions, settings, onAdd }: AddSessionProp
   const [pendingSession, setPendingSession] = useState<Session | null>(null);
   const [dagtarief, setDagtarief] = useState<Dagtarief>(null);
 
+  const vast2027 = todayISO() >= VAST_TARIEF_VANAF;
   const laden = dagtarief === undefined;
-  const tarief = dagtarief ?? settings.tarief;
+  const tarief = vast2027 ? VAST_TARIEF_2027 : (dagtarief ?? settings.tarief);
 
   function start() {
     setStep('choose');
-    if (!settings.dagtariefFrank) {
+    if (!settings.dagtariefFrank || vast2027) {
       setDagtarief(null);
       return;
     }
