@@ -1,5 +1,5 @@
 import type { Session } from './types';
-import { round2, localISO, addDaysISO } from './utils';
+import { round2, localISO, addDaysISO, VAST_TARIEF_VANAF, VAST_TARIEF_2027 } from './utils';
 
 // Dagtarieven van Frank Energie (dynamisch contract).
 // Onofficiële, openbare GraphQL-API zonder login; ook gebruikt door o.a. Home Assistant en evcc.
@@ -64,6 +64,9 @@ async function postWithTimeout(url: string, init: RequestInit): Promise<Response
  * null als Frank (nog) geen prijzen heeft; die worden dan niet gecachet, zodat later opnieuw wordt gevraagd.
  */
 export async function fetchFrankDag(datum: string): Promise<FrankDag | null> {
+  // Vanaf 2027 is het declaratiebedrag vast; Frank-dagprijzen zijn dan niet meer van toepassing.
+  if (datum >= VAST_TARIEF_VANAF) return null;
+
   const cache = readJson<Record<string, FrankDag>>(DAG_CACHE_KEY, {});
   if (cache[datum]) return cache[datum];
 
@@ -99,6 +102,8 @@ export async function fetchFrankDag(datum: string): Promise<FrankDag | null> {
  * Geeft null als de prijs niet beschikbaar is.
  */
 export async function fetchDagtarief(datum: string): Promise<number | null> {
+  if (datum >= VAST_TARIEF_VANAF) return VAST_TARIEF_2027;
+
   const oud = readCache()[datum];
   if (typeof oud === 'number') return oud;
   const dag = await fetchFrankDag(datum);
@@ -152,6 +157,11 @@ const MIN_PROGNOSE_UREN = 6;
 export async function getTariefOverzicht(aantalDagen = 4): Promise<DagTarief[]> {
   const vandaag = localISO(new Date());
   const datums = Array.from({ length: aantalDagen }, (_, i) => addDaysISO(vandaag, i));
+
+  if (datums.every(d => d >= VAST_TARIEF_VANAF)) {
+    return datums.map(datum => ({ datum, tarief: VAST_TARIEF_2027, status: 'definitief' as const }));
+  }
+
   const verleden = Array.from({ length: 7 }, (_, i) => addDaysISO(vandaag, -(i + 1)));
 
   const [komend, eerder] = await Promise.all([
